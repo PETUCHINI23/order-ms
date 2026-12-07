@@ -1,0 +1,70 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  PROCESSING
+  DELIVERED
+  CANCELLED
+}
+
+model Order {
+  id          String @id @default(uuid())
+  totalAmount Float
+  totalItems  Int
+
+  // ---- Columnas nuevas: dueño de la orden (viene del token en el gateway) ----
+  userId        String
+  customerName  String
+  customerEmail String
+  // Moneda del cobro en Stripe
+  currency      String    @default("mxn")
+  // Comentario opcional del cliente al comprar
+  notes         String?
+  // Cuándo se canceló la orden (si aplica)
+  cancelledAt   DateTime?
+
+  status         OrderStatus @default(PENDING)
+  paid           Boolean     @default(false)
+  paidAt         DateTime?
+  stripeChargeId String?
+
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  orderItems    OrderItem[]
+  orderReceipts OrderReceipt?
+
+  @@index([userId])
+  @@index([status])
+}
+
+model OrderItem {
+  id         String  @id @default(uuid())
+  // Antes productId: ahora apunta a un evento de events-ms
+  eventId    Int
+  // Columna nueva: copia del título al momento de comprar
+  eventTitle String
+  // Columna nueva: fecha del evento al momento de comprar
+  eventDate  DateTime?
+  quantity   Int
+  price      Float
+  order      Order?  @relation(fields: [orderId], references: [id])
+  orderId    String?
+}
+
+model OrderReceipt {
+  id         String   @id() @default(uuid())
+  order      Order    @relation(fields: [orderId], references: [id])
+  orderId    String   @unique
+  receiptUrl String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
